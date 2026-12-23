@@ -93,7 +93,7 @@ public:
   void applyBootState(AppConfig& appCfg) {
     applyPowerOnBehavior(appCfg);
     for (int i = 0; i < DEVICE_RELAY_COUNT; i++) {
-      setRelay(i, cfgRelayState[i]);
+      if (relays[i] != cfgRelayState[i]) setRelay(i, cfgRelayState[i]);
     }
   }
 
@@ -269,10 +269,15 @@ public:
     WiFi.setSleepMode(WIFI_NONE_SLEEP);
     WiFi.persistent(false);
 
+    loadHwCfg();
+
     for (int i = 0; i < DEVICE_RELAY_COUNT; i++) {
       pinMode(RELAY_PINS[i], OUTPUT);
-      relays[i] = false;
-      writeRelayPin(i, false);
+      bool pinState = digitalRead(RELAY_PINS[i]) == HIGH;
+      relays[i] = RELAY_INVERTED[i] ? !pinState : pinState;
+      bool bootState = cfgPowerOnBehavior == 0 ? false :
+                       (cfgPowerOnBehavior == 1 ? true : cfgRelayState[i]);
+      if (relays[i] != bootState) setRelay(i, bootState);
     }
 
     pinMode(BTN_PIN, INPUT);
@@ -290,8 +295,7 @@ public:
     sensors.current = 0.0f;
     sensors.power = 0.0f;
     sensors.pf = 0.0f;
-    sensors.energy = 0.0f;
-    energyWh = 0.0;
+    sensors.energy = (float)(energyWh / 1000.0);
     lastEnergyMs = 0;
 
     btnStable = 0;
@@ -314,7 +318,6 @@ public:
     ledBlinkState = false;
     lastLedBlink = 0;
 
-    loadHwCfg();
   }
 
   void loop() {
